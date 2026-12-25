@@ -16,10 +16,18 @@ public final class PhpEmitter {
     public PhpEmitter(AnalysisContext context) { expressions = new ExpressionEmitter(context); }
 
     /** Emits a standalone controller PHP file. */
-    public String emit(Ast.ControllerDecl controller) {
+    public String emit(Ast.ControllerDecl controller, List<String> roles) {
         StringBuilder out = new StringBuilder("<?php\nrequire_once __DIR__ . '/../runtime.php';\n");
         for (String input : controller.inputs())
             out.append(ExpressionEmitter.variable(input)).append(" = $_REQUEST[").append(quote(input)).append("] ?? null;\n");
+        if (controller.inputs().contains("username") && !roles.isEmpty()) {
+            String roleList = roles.stream().map(this::quote).collect(java.util.stream.Collectors.joining(", "));
+            out.append("if (in_array(").append(ExpressionEmitter.variable("username")).append(", [")
+                    .append(roleList).append("], true)) $_SESSION['role'] = ")
+                    .append(ExpressionEmitter.variable("username")).append(";\n")
+                    .append("if (!in_array(").append(ExpressionEmitter.variable("username")).append(", [")
+                    .append(roleList).append("], true)) unset($_SESSION['role']);\n");
+        }
         for (Ast.Route route : controller.routes()) {
             out.append("if (").append(expressions.emit(route.condition())).append(") {\n");
             route(out, route);
@@ -52,12 +60,12 @@ public final class PhpEmitter {
     }
 
     /** Writes all controller files and runtime.php. */
-    public void emitAll(List<Ast.ControllerDecl> controllers, List<Ast.FuncDecl> functions, Path output) throws IOException {
+    public void emitAll(List<Ast.ControllerDecl> controllers, List<Ast.FuncDecl> functions, List<String> roles, Path output) throws IOException {
         Path directory = output.resolve("controllers");
         Files.createDirectories(directory);
         Files.writeString(output.resolve("runtime.php"), emitRuntime(functions));
         for (Ast.ControllerDecl controller : controllers)
-            Files.writeString(directory.resolve(controller.name() + ".php"), emit(controller));
+            Files.writeString(directory.resolve(controller.name() + ".php"), emit(controller, roles));
     }
 
     private void route(StringBuilder out, Ast.Route route) {

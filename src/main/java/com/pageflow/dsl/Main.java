@@ -62,9 +62,11 @@ public final class Main {
             List<Ast.PageDecl> pages = program.declarations().stream().filter(Ast.PageDecl.class::isInstance).map(Ast.PageDecl.class::cast).toList();
             List<Ast.ControllerDecl> controllers = program.declarations().stream().filter(Ast.ControllerDecl.class::isInstance).map(Ast.ControllerDecl.class::cast).toList();
             List<Ast.FuncDecl> functions = program.declarations().stream().filter(Ast.FuncDecl.class::isInstance).map(Ast.FuncDecl.class::cast).toList();
+            List<String> roles = program.declarations().stream().filter(Ast.RoleDecl.class::isInstance)
+                    .map(d -> ((Ast.RoleDecl) d).name()).toList();
             String signInUrl = pages.stream().filter(p -> p.name().equalsIgnoreCase("SignIn")).map(p -> "/" + p.name().toLowerCase(java.util.Locale.ROOT)).findFirst().orElse("/SignIn");
             new HtmlEmitter(context).emitAll(pages, options.output().resolve("views"), signInUrl);
-            new PhpEmitter(context).emitAll(controllers, functions, options.output());
+            new PhpEmitter(context).emitAll(controllers, functions, roles, options.output());
             if (options.graph()) {
                 NavigationPass.Result navigation = new NavigationPass().run(program);
                 new GraphvizExporter().write(navigation, options.output().resolve("nav.dot"));

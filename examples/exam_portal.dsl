@@ -23,7 +23,12 @@ page Courses {
 
 page SignIn {
   head { title: "Sign in"; }
-  body { <form><input name="username"/><button>Sign in</button></form> }
+  body {
+    <form action="/controllers/CourseRouter.php" method="post">
+      <input name="username"/>
+      <button>Sign in</button>
+    </form>
+  }
 }
 
 controller CourseRouter reads username {
