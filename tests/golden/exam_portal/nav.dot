@@ -1,0 +1,9 @@
+digraph navigation {
+  ctrl_CourseRouter;
+  page_Courses;
+  page_Home;
+  page_SignIn;
+  page_Home -> page_Courses [label="Courses"];
+  ctrl_CourseRouter -> page_Courses [label="username == student"];
+  ctrl_CourseRouter -> page_SignIn [label="otherwise"];
+}

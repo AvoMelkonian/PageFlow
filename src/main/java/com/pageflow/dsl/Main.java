@@ -1,47 +1,107 @@
 package com.pageflow.dsl;
 
+import com.pageflow.dsl.ast.Ast;
+import com.pageflow.dsl.ast.AstBuilder;
+import com.pageflow.dsl.codegen.HtmlEmitter;
+import com.pageflow.dsl.codegen.PhpEmitter;
 import com.pageflow.dsl.frontend.ParserFacade;
 import com.pageflow.dsl.frontend.SyntaxErrorListener;
-import com.pageflow.dsl.grammar.DslLexer;
-import org.antlr.v4.runtime.CharStreams;
-import org.antlr.v4.runtime.CommonTokenStream;
-import org.antlr.v4.runtime.Token;
+import com.pageflow.dsl.navigation.GraphvizExporter;
+import com.pageflow.dsl.navigation.NavigationPass;
+import com.pageflow.dsl.semantic.AnalysisContext;
+import com.pageflow.dsl.semantic.Diagnostic;
+import com.pageflow.dsl.semantic.DiagnosticCollector;
+import com.pageflow.dsl.semantic.ErrorTablePrinter;
+import com.pageflow.dsl.semantic.SemanticAnalyzer;
 
+import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
-public class Main {
-    public static void main(String[] args) throws Exception {
-        boolean dumpTokens = false;
-        String file = null;
-        for (String arg : args) {
-            if (arg.equals("--tokens")) dumpTokens = true;
-            else if (file == null) file = arg;
-        }
-        if (file == null) {
-            System.err.println("Usage: Main [--tokens] <file.dsl>");
-            System.exit(2);
-        }
+/** Command-line entry point for parsing, semantic checking, and code generation. */
+public final class Main {
+    private Main() { }
 
-        String source = Files.readString(Path.of(file));
-        if (dumpTokens) printTokens(source);
+    /** Runs the command-line pipeline and returns the process status. */
+    public static int run(String[] args, PrintStream out, PrintStream err) {
+        Arguments options;
+        try { options = Arguments.parse(args); }
+        catch (IllegalArgumentException exception) { err.println(exception.getMessage()); return 2; }
 
-        ParserFacade.ParseResult result = ParserFacade.parse(source);
-        if (!result.syntaxIssues().isEmpty()) {
-            for (SyntaxErrorListener.SyntaxIssue issue : result.syntaxIssues()) {
-                System.err.printf("%d:%d: %s%n", issue.line(), issue.column(), issue.message());
+        try {
+            String source = Files.readString(options.input());
+            ParserFacade.ParseResult parsed = ParserFacade.parse(source);
+            DiagnosticCollector diagnostics = new DiagnosticCollector();
+            for (SyntaxErrorListener.SyntaxIssue issue : parsed.syntaxIssues())
+                diagnostics.add(Diagnostic.error("S001", issue.message(), issue.line(), issue.column(), "Parser"));
+            if (!parsed.syntaxIssues().isEmpty()) {
+                ErrorTablePrinter.print(diagnostics, err);
+                return 1;
             }
-            System.exit(1);
+
+            AstBuilder builder = new AstBuilder();
+            Ast.Program program = builder.build(parsed.parseTree());
+            for (String problem : builder.problems())
+                diagnostics.error("S002", problem, 1, 0, "AstBuilder");
+            AnalysisContext context = new SemanticAnalyzer().analyze(program).context();
+            for (Diagnostic diagnostic : context.diagnostics().diagnostics()) diagnostics.add(diagnostic);
+            program.declarations().stream().filter(Ast.PageDecl.class::isInstance).map(Ast.PageDecl.class::cast)
+                    .filter(page -> page.name().equalsIgnoreCase("SignIn") && page.requiredRole() != null)
+                    .forEach(page -> diagnostics.error("CG-001", "SignIn page must not require a role", page.line(), page.column(), "CodegenValidation"));
+            if (diagnostics.size() > 0) {
+                ErrorTablePrinter.print(diagnostics, err);
+                return 1;
+            }
+            if (options.checkOnly()) {
+                ErrorTablePrinter.print(diagnostics, out);
+                return 0;
+            }
+
+            Files.createDirectories(options.output());
+            List<Ast.PageDecl> pages = program.declarations().stream().filter(Ast.PageDecl.class::isInstance).map(Ast.PageDecl.class::cast).toList();
+            List<Ast.ControllerDecl> controllers = program.declarations().stream().filter(Ast.ControllerDecl.class::isInstance).map(Ast.ControllerDecl.class::cast).toList();
+            List<Ast.FuncDecl> functions = program.declarations().stream().filter(Ast.FuncDecl.class::isInstance).map(Ast.FuncDecl.class::cast).toList();
+            String signInUrl = pages.stream().filter(p -> p.name().equalsIgnoreCase("SignIn")).map(p -> "/" + p.name().toLowerCase(java.util.Locale.ROOT)).findFirst().orElse("/SignIn");
+            new HtmlEmitter(context).emitAll(pages, options.output().resolve("views"), signInUrl);
+            new PhpEmitter(context).emitAll(controllers, functions, options.output());
+            if (options.graph()) {
+                NavigationPass.Result navigation = new NavigationPass().run(program);
+                new GraphvizExporter().write(navigation, options.output().resolve("nav.dot"));
+                navigation.warnings().forEach(err::println);
+            }
+            return 0;
+        } catch (Exception exception) {
+            err.println("PageFlow: " + exception.getMessage());
+            return 1;
         }
-        System.out.println(result.parseTreeText());
-        // TODO: Add --check-only, --graph, and output directory flags.
     }
 
-    private static void printTokens(String source) {
-        DslLexer lexer = new DslLexer(CharStreams.fromString(source));
-        for (Token token = lexer.nextToken(); token.getType() != Token.EOF; token = lexer.nextToken()) {
-            String type = lexer.getVocabulary().getSymbolicName(token.getType());
-            System.out.printf("%s\t%s\t%d:%d%n", type, token.getText(), token.getLine(), token.getCharPositionInLine());
+    /** Starts the CLI process. */
+    public static void main(String[] args) { System.exit(run(args, System.out, System.err)); }
+
+    private record Arguments(Path input, Path output, boolean graph, boolean checkOnly) {
+        static Arguments parse(String[] args) {
+            Path input = null, output = null;
+            boolean graph = false, checkOnly = false;
+            for (int i = 0; i < args.length; i++) {
+                switch (args[i]) {
+                    case "--graph" -> graph = true;
+                    case "--check-only" -> checkOnly = true;
+                    case "-o" -> {
+                        if (++i >= args.length) throw new IllegalArgumentException("Missing output directory after -o");
+                        output = Path.of(args[i]);
+                    }
+                    default -> {
+                        if (args[i].startsWith("-")) throw new IllegalArgumentException("Unknown option: " + args[i]);
+                        if (input != null) throw new IllegalArgumentException("Only one input DSL file may be provided");
+                        input = Path.of(args[i]);
+                    }
+                }
+            }
+            if (input == null) throw new IllegalArgumentException("Usage: java -jar <jar> <input.dsl> -o <outputDir> [--graph] [--check-only]");
+            if (!checkOnly && output == null) throw new IllegalArgumentException("-o <outputDir> is required unless --check-only is given");
+            return new Arguments(input, output, graph, checkOnly);
         }
     }
 }

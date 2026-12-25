@@ -34,6 +34,17 @@ class SemanticAnalysisTest {
     }
 
     @Test
+    void stringAdditionHasStringType() {
+        String source = "func join(string left, string right): string { return left + right; }";
+        var parsed = ParserFacade.parse(source);
+        var program = new AstBuilder().build(parsed.parseTree());
+        AnalysisContext context = new SemanticAnalyzer().analyze(program).context();
+        assertEquals(0, context.diagnostics().size());
+        var function = (com.pageflow.dsl.ast.Ast.FuncDecl) program.declarations().get(0);
+        assertEquals(SemanticType.STRING, context.typeOf(function.result().value()));
+    }
+
+    @Test
     void oneBadDeclarationDoesNotCascade() throws Exception {
         Path file = Path.of("src/test/resources/semantic/valid/cascading_suppressed.dsl");
         AnalysisContext context = analyze(Files.readString(file), file);

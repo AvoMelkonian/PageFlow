@@ -95,10 +95,9 @@ public final class TypePass {
             if (op.equals("==") || op.equals("!=")) return SemanticType.BOOL;
             return SemanticType.UNKNOWN;
         }
-        if ((op.equals("+") && l == SemanticType.STRING && r == SemanticType.STRING)
-                || (op.equals("+") || op.equals("-") || op.equals("*") || op.equals("/"))
-                && l == SemanticType.INT && r == SemanticType.INT) return op.equals("+") || op.equals("-")
-                || op.equals("*") || op.equals("/") ? SemanticType.INT : SemanticType.ERROR;
+        if (op.equals("+") && l == SemanticType.STRING && r == SemanticType.STRING) return SemanticType.STRING;
+        if ((op.equals("+") || op.equals("-") || op.equals("*") || op.equals("/"))
+                && l == SemanticType.INT && r == SemanticType.INT) return SemanticType.INT;
         if (op.equals("&&") || op.equals("||")) {
             if (l == SemanticType.BOOL && r == SemanticType.BOOL) return SemanticType.BOOL;
         } else if (op.equals("==") || op.equals("!=")) {
