@@ -1,0 +1,28 @@
+Program(declarations=4) @line 1
+  RoleDecl(name=student) @line 1
+  PageDecl(name=Dashboard) @line 2
+    VarDecl(name=score, type=int) @line 3
+      TypeRef(name=int) @line 3
+      Literal(kind=int, value=0) @line 3
+    HtmlText(text= ) @line 4
+    HtmlElement(name=p, selfClosing=false) @line 4
+      Interpolation @line 4
+        Identifier(name=score) @line 4
+    HtmlText(text= ) @line 4
+  ControllerDecl(name=ExamFlow, inputs=[user]) @line 6
+    Route(target=Dashboard) @line 7
+      BinaryExpr(operator===) @line 7
+        Identifier(name=user) @line 7
+        Literal(kind=string, value=student) @line 7
+    Route(target=Dashboard) @line 8
+  FuncDecl(name=calculate) @line 10
+    Parameter(name=points) @line 10
+      TypeRef(name=int) @line 10
+    TypeRef(name=int) @line 10
+    VarDecl(name=bonus, type=int) @line 11
+      TypeRef(name=int) @line 11
+      Literal(kind=int, value=1) @line 11
+    ReturnStmt @line 12
+      BinaryExpr(operator=+) @line 12
+        Identifier(name=points) @line 12
+        Identifier(name=bonus) @line 12

@@ -1,0 +1,12 @@
+GLOBAL scope ( global )
+  ROLE student @line 1
+  PAGE Dashboard @line 2
+  CONTROLLER ExamFlow @line 6
+  FUNCTION calculate @line 10
+  PAGE scope ( page )
+    VARIABLE score : int @line 3
+  CONTROLLER scope ( controller )
+    PARAMETER user @line 6
+  FUNCTION scope ( function )
+    PARAMETER points : int @line 10
+    VARIABLE bonus : int @line 11

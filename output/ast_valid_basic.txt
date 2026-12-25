@@ -1,0 +1,17 @@
+Program(declarations=2) @line 1
+  PageDecl(name=Home) @line 1
+    VarDecl(name=score, type=int) @line 2
+      TypeRef(name=int) @line 2
+      Literal(kind=int, value=10) @line 2
+    HtmlText(text= ) @line 3
+    HtmlElement(name=h1, selfClosing=false) @line 3
+      HtmlText(text=Exam) @line 3
+      HtmlText(text= ) @line 3
+      HtmlText(text=portal) @line 3
+    HtmlText(text= ) @line 3
+  ControllerDecl(name=ExamFlow, inputs=[user]) @line 5
+    Route(target=Home) @line 6
+      BinaryExpr(operator===) @line 6
+        Identifier(name=user) @line 6
+        Literal(kind=string, value=student) @line 6
+    Route(target=Home) @line 7

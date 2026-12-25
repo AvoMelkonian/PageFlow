@@ -1,0 +1,7 @@
+GLOBAL scope ( global )
+  PAGE Home @line 1
+  CONTROLLER ExamFlow @line 5
+  PAGE scope ( page )
+    VARIABLE score : int @line 2
+  CONTROLLER scope ( controller )
+    PARAMETER user @line 5
