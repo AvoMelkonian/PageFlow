@@ -1,2 +1,8 @@
 package com.pageflow.dsl.symtab;
-public enum ScopeKind { GLOBAL, PAGE, CONTROLLER, FUNCTION }
+
+public enum ScopeKind {
+    GLOBAL,
+    PAGE,
+    CONTROLLER,
+    FUNCTION
+}
